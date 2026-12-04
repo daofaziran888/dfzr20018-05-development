@@ -11,12 +11,15 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/views/LoadingBoardView.vue   装车准备看板（按垛位分行）
+│   ├── src/data/modules.ts              19个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/loading.py   装车准备接口（看板/预扫/签领/复核）
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/loading_ops.py  装车交接领域操作
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
@@ -65,6 +68,7 @@ npm run dev
 | 认证管理 | `certification` | 认证档案 | 认证类型、认证机构、发证日期 |
 | 采购订单 | `purchase` | 订单 | 采购商、药材品种、订购数量 |
 | 出库发运 | `shipment` | 发运单 | 发运批次、承运单位、发运日期 |
+| 装车拣货 | `loading_pick` | 装车拣货单 | 关联发运批次、垛位、计划箱数 |
 | 退货处理 | `return_order` | 退货单 | 退货原因、退货数量、申请日期 |
 | 行情监测 | `price_trend` | 行情数据 | 药材品种、市场报价、报价日期 |
 | 产量年报 | `annual_output` | 年报统计 | 统计年度、总产量公斤、平均亩产 |
@@ -75,3 +79,18 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 装车准备看板
+
+出库发运的配套看板（`/loading-board`），按已分配垛位逐行展示装车进度：
+
+- 同一发运单的多个垛位（如东垛、西垛）分别列行，不用箱数相加隐藏待交接垛位。
+- 仓管从已确认的发运批次按垛位领取装车拣货单，计划箱数须等于该垛位已分配箱数。
+- 车队预扫只生成可办理回执，与实际交付分别留痕；凭回执签领才记交付。
+- 经办收下的箱子关联发运批次和垛位；扫到另一发运单的箱子不得占用本车箱数。
+- 仓管更正标签后，未交付箱的预扫回执转待复核，须仓管重新核对才能兑现，
+  断线恢复的车队可凭回执号查询标签是否仍可兑现为原计划交接。
+- 已交付离库的成功交接保留全部留痕，仍可在看板和交接箱查询中检索。
+
+装车接口位于 `app/routers/loading.py`（`/api/loading/...`），须先于通用资源路由注册；
+领域规则在 `app/services/loading_ops.py` 与 `app/services/loading_pick.py`。

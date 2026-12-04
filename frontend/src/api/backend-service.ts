@@ -96,8 +96,106 @@ export async function traceEntryChain(
 
 /** 全链路完整性校验：检查所有三条业务链路的跨模块引用是否都有效 */
 export async function checkChains(): Promise<{
-  [variety: string]: { entries: number; errors: string[]; status: string }
+  [variety: string]:
+    | { entries: number; errors: string[]; status: string }
+    | { total_chains: number; total_errors: number; all_valid: boolean }
   _summary: { total_chains: number; total_errors: number; all_valid: boolean }
 }> {
   return await fetchJson('/api/chains/check')
+}
+
+/* ---------- 装车准备看板 ---------- */
+
+export type LoadingTrace = { 时间: string; 事件: string; 说明: string }
+
+export type LoadingBox = {
+  箱号: string
+  关联发运批次: string
+  垛位: string
+  关联拣货单: string
+  当前标签版本: string
+  预扫回执号: string
+  预扫时间: string
+  预扫标签版本: string
+  交付时间: string
+  签收人: string
+  交付回执号: string
+  status: string
+  留痕: LoadingTrace[]
+}
+
+/** 看板行：一行一个 发运批次×垛位，分别列出，不做跨垛位合并 */
+export type BoardRow = {
+  发运批次: string
+  垛位: string
+  承运单位: string
+  发运日期: string
+  收货地址: string
+  发运单状态: string
+  拣货单号: string
+  拣货单状态: string
+  计划箱数: number
+  待交接: number
+  已预扫: number
+  待复核: number
+  已交付: number
+  boxes: LoadingBox[]
+}
+
+export type ReceiptView = {
+  回执号: string
+  箱号: string
+  关联发运批次: string
+  垛位: string
+  关联拣货单: string
+  预扫时间: string
+  预扫标签版本: string
+  当前标签版本: string
+  交付时间: string
+  签收人: string
+  状态: string
+  判定?: string
+  处理建议?: string
+}
+
+export async function loadBoard(): Promise<{ rows: BoardRow[] }> {
+  return await fetchJson('/api/loading/board')
+}
+
+export async function prescanBox(payload: {
+  箱号: string
+  拣货单号: string
+  操作人: string
+}): Promise<ActionResult> {
+  return await postJson('/api/loading/prescan', payload)
+}
+
+export async function deliverBox(payload: {
+  箱号: string
+  回执号: string
+  签收人: string
+  拣货单号?: string
+}): Promise<ActionResult> {
+  return await postJson('/api/loading/deliver', payload)
+}
+
+export async function recheckBox(payload: {
+  箱号: string
+  仓管人: string
+}): Promise<ActionResult> {
+  return await postJson('/api/loading/recheck', payload)
+}
+
+export async function correctLabel(payload: {
+  发运批次: string
+  垛位: string
+  新标签版本: string
+  操作人: string
+  原因: string
+}): Promise<ActionResult> {
+  return await postJson('/api/loading/label-corrections', payload)
+}
+
+export async function checkReceipt(receiptNo: string): Promise<ReceiptView> {
+  return await fetchJson(`/api/loading/receipts/${encodeURIComponent(receiptNo)}`)
 }

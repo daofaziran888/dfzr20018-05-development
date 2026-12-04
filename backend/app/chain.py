@@ -26,6 +26,8 @@ _DEPENDENCY_CHAIN: dict[str, list[str]] = {
     "trace_code": ["warehouse", "quality_test", "harvest", "processing"],
     "purchase": ["warehouse", "quality_test"],
     "shipment": ["purchase", "warehouse"],
+    "loading_pick": ["shipment"],
+    "loading_box": ["shipment"],
     "return_order": ["shipment", "purchase", "warehouse"],
     "annual_output": ["harvest", "plot"],
     "price_trend": [],
